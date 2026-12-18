@@ -231,9 +231,36 @@ function SignOff({ assetId, item, onDone }: { assetId: string; item: Break; onDo
   );
 }
 
+/** Its own component so the table only needs a session once something is selected. */
+function SharedNote({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled: boolean;
+}) {
+  const me = useMe();
+  return (
+    <Field
+      label="Shared note"
+      hint={`Required to acknowledge or resolve. Applied to each selected break, signed as ${me.user.name} (${me.user.email}).`}
+    >
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={2}
+        maxLength={4000}
+        disabled={disabled}
+        className={`${inputClass} h-auto py-1.5`}
+      />
+    </Field>
+  );
+}
+
 /** One break list for every scope: positions, movements, distributions and controls. */
 export function BreakTable({ assetId, breaks, onChange }: { assetId: string; breaks: Break[]; onChange: () => void }) {
-  const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const [bulkNote, setBulkNote] = useState("");
@@ -342,19 +369,7 @@ export function BreakTable({ assetId, breaks, onChange }: { assetId: string; bre
           </div>
           {selectedBreaks.length > 0 && (
             <>
-              <Field
-                label="Shared note"
-                hint={`Required to acknowledge or resolve. Applied to each selected break, signed as ${me.user.name} (${me.user.email}).`}
-              >
-                <textarea
-                  value={bulkNote}
-                  onChange={(e) => setBulkNote(e.target.value)}
-                  rows={2}
-                  maxLength={4000}
-                  disabled={bulkBusy}
-                  className={`${inputClass} h-auto py-1.5`}
-                />
-              </Field>
+              <SharedNote value={bulkNote} onChange={setBulkNote} disabled={bulkBusy} />
               {bulkError && <ErrorNote message={bulkError} />}
               <div className="flex flex-wrap items-center gap-2">
                 <Button busy={bulkBusy} onClick={() => void runBulk("acknowledged", selectedBreaks)}>

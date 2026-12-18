@@ -97,7 +97,13 @@ afterEach(() => {
 
 const show = (breaks: Break[], onChange = () => {}) =>
   render(<BreakTable assetId="asset-1" breaks={breaks} onChange={onChange} />);
-const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
+// The first column of every table is the row checkbox used for bulk sign-off.
+const headers = () =>
+  screen
+    .getAllByRole("columnheader")
+    .slice(1)
+    .map((th) => th.textContent);
+const cellsOf = (row: number) => within(bodyRows()[row]!).getAllByRole("cell").slice(1);
 /** The body rows, one per break plus any sign-off row. */
 const bodyRows = () => within(screen.getByRole("table").querySelector("tbody")!).getAllByRole("row");
 const reviewButtons = () => screen.getAllByRole("button", { name: "Review" });
@@ -200,16 +206,16 @@ describe("figures", () => {
 
   it("leaves the First seen cell empty for a break without a date when others have one", () => {
     show([without(position, "firstSeen"), another(position, 2)]);
-    const cells = within(bodyRows()[0]!).getAllByRole("cell");
+    const cells = cellsOf(0);
     expect(cells[5]).toHaveTextContent("");
-    expect(within(bodyRows()[1]!).getAllByRole("cell")[5]).toHaveTextContent("2026-10-06");
+    expect(cellsOf(1)[5]).toHaveTextContent("2026-10-06");
   });
 });
 
 describe("subject", () => {
   const subjectOf = (item: Break) => {
     show([item]);
-    return within(bodyRows()[0]!).getAllByRole("cell")[1]!;
+    return cellsOf(0)[1]!;
   };
 
   it("is the address, shortened, with the whole address one hover away", () => {
@@ -325,45 +331,45 @@ describe("expanding a row", () => {
       show([position]);
       await userEvent.click(reviewButtons()[0]!);
       expect(headers()).toHaveLength(8);
-      expect(panelCell().colSpan).toBe(8);
+      expect(panelCell().colSpan).toBe(9);
     });
 
     it("7 columns for position breaks without First seen", async () => {
       show([without(position, "firstSeen")]);
       await userEvent.click(reviewButtons()[0]!);
       expect(headers()).toHaveLength(7);
-      expect(panelCell().colSpan).toBe(7);
+      expect(panelCell().colSpan).toBe(8);
     });
 
     it("8 columns for distribution breaks", async () => {
       show([distribution]);
       await userEvent.click(reviewButtons()[0]!);
-      expect(panelCell().colSpan).toBe(8);
+      expect(panelCell().colSpan).toBe(9);
     });
 
     it("5 columns for control breaks that have a date", async () => {
       show([{ ...control, firstSeen: "2026-10-06T21:00:00Z" }]);
       await userEvent.click(reviewButtons()[0]!);
       expect(headers()).toHaveLength(5);
-      expect(panelCell().colSpan).toBe(5);
+      expect(panelCell().colSpan).toBe(6);
     });
 
     it("4 columns for control breaks without one", async () => {
       show([control]);
       await userEvent.click(reviewButtons()[0]!);
       expect(headers()).toHaveLength(4);
-      expect(panelCell().colSpan).toBe(4);
+      expect(panelCell().colSpan).toBe(5);
     });
 
     it("the same number as the headers, whatever the mix", async () => {
       show([control, position]);
       await userEvent.click(reviewButtons()[0]!);
-      expect(panelCell().colSpan).toBe(headers().length);
+      expect(panelCell().colSpan).toBe(headers().length + 1);
     });
   });
 
   it("closes the panel and tells the page to reload after a sign-off is saved", async () => {
-    const api = mockApi({ "PUT /assets/asset-1/notes": {} });
+    const api = mockApi({ "PUT /assets/asset-1/notes": {}, "GET /assets/asset-1/events": [] });
     cleanup = api.cleanup;
     const onChange = vi.fn();
     show([position], onChange);
@@ -374,8 +380,9 @@ describe("expanding a row", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(panelCell()).toBeNull();
     expect(reviewButtons()[0]).toHaveAttribute("aria-expanded", "false");
-    expect(api.calls).toHaveLength(1);
-    expect(api.calls[0]).toMatchObject({
+    const writes = api.calls.filter((c) => c.method !== "GET");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({
       method: "PUT",
       path: "/assets/asset-1/notes",
       body: {
@@ -389,6 +396,7 @@ describe("expanding a row", () => {
   });
 
   it("keeps the panel open and does not reload when the sign-off is refused for want of a note", async () => {
+    cleanup = mockApi({ "GET /assets/asset-1/events": [] }).cleanup;
     const onChange = vi.fn();
     show([position], onChange);
     await userEvent.click(reviewButtons()[0]!);

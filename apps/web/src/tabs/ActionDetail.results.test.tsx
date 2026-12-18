@@ -350,7 +350,7 @@ describe("a breaking result", () => {
     expect(within(figure("Result").parentElement!).getByText("Breaks")).toBeInTheDocument();
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Breaks", "Entitlements"]);
+    expect(headings).toEqual(["Snapshot (3 holders)", "Breaks", "Entitlements"]);
   });
 
   it("labels the figures with the flow asset code and shows expected, observed and the difference", async () => {
@@ -463,7 +463,9 @@ describe("a breaking result", () => {
       path: `/assets/${ASSET_ID}/notes`,
       body: { key: "dist:short", status: "acknowledged" },
     });
-    await waitFor(() => expect(api.calls.filter((c) => c.method === "GET")).toHaveLength(2));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === "GET" && c.path.endsWith("/actions"))).toHaveLength(2),
+    );
   });
 
   it("shows the time the chain was read to", async () => {
@@ -489,7 +491,9 @@ describe("Reconcile again", () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ method: "POST", path: `/actions/${breaking.id}/reconcile`, body: undefined });
     // The list is read again, so the new result is what the tab shows.
-    await waitFor(() => expect(api.calls.filter((c) => c.method === "GET")).toHaveLength(2));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === "GET" && c.path.endsWith("/actions"))).toHaveLength(2),
+    );
   });
 
   it("shows the new result once the list is read again", async () => {

@@ -390,14 +390,6 @@ const emptyTh = (count: number): Record<string, KnownViolation> => ({
   },
 });
 
-const ROLELESS_SKELETON: Record<string, KnownViolation> = {
-  "aria-prohibited-attr": {
-    issue:
-      "The loading skeleton puts aria-label on a div with no role. Tracked in https://github.com/useconcord/concord/issues/136",
-    count: 1,
-  },
-};
-
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -523,7 +515,7 @@ describe("accessibility: settings and the break table", () => {
 describe("accessibility: loading state", () => {
   it("the skeleton shown while a tab loads", async () => {
     const { container } = render(<Skeleton rows={4} />);
-    await expectNoViolations(container, { known: ROLELESS_SKELETON });
+    await expectNoViolations(container);
   });
 });
 

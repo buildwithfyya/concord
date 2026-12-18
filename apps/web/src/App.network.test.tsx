@@ -13,6 +13,7 @@ const me: Me = {
 };
 
 const config: AuthConfig = {
+  passwordHelp: null,
   signup: "open",
   google: false,
   ephemeral: false,

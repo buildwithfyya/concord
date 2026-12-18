@@ -380,7 +380,7 @@ function Shell({ route }: { route: Route }) {
               type="button"
               onClick={reload}
               disabled={refreshing}
-              className="rounded border border-line px-2 py-0.5 text-xs text-muted hover:text-ink disabled:opacity-50"
+              className="min-h-6 rounded border border-line px-2 py-0.5 text-xs text-muted hover:text-ink disabled:opacity-50"
             >
               {refreshing ? "Refreshing…" : "Refresh"}
             </button>

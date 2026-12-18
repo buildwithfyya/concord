@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetSummary, Holdings as HoldingsData } from "../api";
 import { Holdings } from "./Holdings";
@@ -122,7 +122,7 @@ describe("Holdings tab", () => {
     render(<Holdings asset={asset()} />);
 
     expect(await screen.findByText("12.34%")).toBeInTheDocument();
-    expect(screen.getByText("Not seen")).toBeInTheDocument();
-    expect(screen.getAllByText("Off register")).toHaveLength(1);
+    expect(within(screen.getByRole("table")).getByText("Not seen")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getAllByText("Off register")).toHaveLength(1);
   });
 });

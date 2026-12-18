@@ -771,7 +771,9 @@ export function Reconciliation({ asset, onChange }: { asset: AssetSummary; onCha
             }
           >
             {lines.length === 0 ? (
-              <p className="text-[13px] text-muted">No matching positions.</p>
+              <p className="text-[13px] text-muted">
+                {onlyBreaks && !onlyStatusMismatch && !q ? "No unmatched positions." : "No matching positions."}
+              </p>
             ) : (
               <TableWrap>
                 <table className="tbl">

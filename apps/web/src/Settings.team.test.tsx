@@ -64,6 +64,7 @@ describe("Settings team table", () => {
 
   const routes = (extra: Record<string, unknown> = {}) => ({
     "GET /org/members": () => team,
+    "GET /auth/sessions": () => [],
     ...extra,
   });
 
@@ -282,7 +283,7 @@ describe("Settings team table", () => {
     it("sends nothing but the team read", async () => {
       mock = mockApi(routes());
       await open("member");
-      expect(requests(mock)).toEqual(["GET /org/members"]);
+      expect(requests(mock).sort()).toEqual(["GET /auth/sessions", "GET /org/members"]);
     });
   });
 
@@ -343,6 +344,7 @@ describe("Settings team table", () => {
       session.me = me("owner");
       team = roster();
       mock = mockApi({
+        "GET /auth/sessions": () => [],
         "GET /org/members": {
           handler: async () => {
             await gate;
@@ -351,16 +353,19 @@ describe("Settings team table", () => {
         },
       });
       render(<Settings query={new URLSearchParams()} />);
-      expect(screen.getByLabelText("Loading")).toBeInTheDocument();
+      expect(within(teamSection()).getByLabelText("Loading")).toBeInTheDocument();
       expect(screen.queryByText("Lucia Ferreira")).not.toBeInTheDocument();
       release();
       expect(await screen.findByText("Lucia Ferreira")).toBeInTheDocument();
-      expect(screen.queryByLabelText("Loading")).not.toBeInTheDocument();
+      expect(within(teamSection()).queryByLabelText("Loading")).not.toBeInTheDocument();
     });
 
     it("shows the error when the team cannot be read, and no table", async () => {
       session.me = me("owner");
-      mock = mockApi({ "GET /org/members": { handler: () => ({ error: "The team could not be read." }), status: 500 } });
+      mock = mockApi({
+        "GET /auth/sessions": () => [],
+        "GET /org/members": { handler: () => ({ error: "The team could not be read." }), status: 500 },
+      });
       render(<Settings query={new URLSearchParams()} />);
       expect(await screen.findByRole("alert")).toHaveTextContent("The team could not be read.");
       expect(screen.queryByRole("table")).not.toBeInTheDocument();

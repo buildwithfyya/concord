@@ -9,7 +9,13 @@ vi.mock("../api", async () => {
   const actual = await vi.importActual<typeof import("../api")>("../api");
   return {
     ...actual,
-    api: (...args: unknown[]) => apiMock(...args),
+    // The instructions list loads alongside the controls report; answer it apart from the queued replies.
+    api: (path: string, options?: unknown) =>
+      path.endsWith("/instructions") && !options
+        ? Promise.resolve([])
+        : options
+          ? apiMock(path, options)
+          : apiMock(path),
   };
 });
 

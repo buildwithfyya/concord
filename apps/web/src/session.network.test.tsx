@@ -23,6 +23,7 @@ const me: Me = {
 
 function configOf(over: Partial<AuthConfig> = {}): AuthConfig {
   return {
+    passwordHelp: null,
     signup: "open",
     google: false,
     ephemeral: false,
