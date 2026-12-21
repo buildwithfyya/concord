@@ -43,6 +43,7 @@ curl -fsS -b cookies.txt \
 | Route | Role | Request | Response & Status | Throttle |
 |---|---|---|---|---|
 | `GET /api/health` | public | — | `200` `{ ok: true }` (pings `control.db`) | none |
+| `POST /api/client-errors` | public | `{ message, componentStack?, route?, appVersion? }` (up to 16 KiB) | `204` (logs the crash); `400`/`413`/`429` | 20 / 10 min per IP |
 
 ---
 
