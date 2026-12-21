@@ -19,8 +19,10 @@ import {
   Badge,
   Button,
   DisplayPrefsContext,
+  DEFAULT_EXPLORER_URL,
   ErrorBoundary,
   ErrorNote,
+  ExplorerContext,
   Field,
   NetworkContext,
   Notice,
@@ -368,6 +370,7 @@ function Shell({ route }: { route: Route }) {
     `whitespace-nowrap rounded px-2 py-1.5 text-[13px] transition-colors duration-150 ${active ? "bg-sunken font-medium" : "text-muted hover:bg-sunken hover:text-text"}`;
 
   return (
+    <ExplorerContext.Provider value={config.explorerUrl || DEFAULT_EXPLORER_URL}>
     <DisplayPrefsContext.Provider value={{ timeZone, localeNumbers }}>
       <NetworkContext.Provider value={asset?.network ?? network}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
@@ -532,6 +535,7 @@ function Shell({ route }: { route: Route }) {
       </div>
     </NetworkContext.Provider>
     </DisplayPrefsContext.Provider>
+    </ExplorerContext.Provider>
   );
 }
 

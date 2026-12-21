@@ -87,8 +87,91 @@ export function writeStoredLocaleNumbers(enabled: boolean): void {
   }
 }
 
-const explorer = (network: Network) =>
-  `https://stellar.expert/explorer/${network === "mainnet" ? "public" : "testnet"}`;
+export const DEFAULT_EXPLORER_URL = "https://stellar.expert/explorer/{network}/{kind}/{id}";
+/** Configurable block explorer URL template from `/auth/config`. */
+export const ExplorerContext = createContext<string>(DEFAULT_EXPLORER_URL);
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function crc16XModem(bytes: Uint8Array): number {
+  let crc = 0;
+  for (const byte of bytes) {
+    let code = ((crc >> 8) ^ byte) & 0xff;
+    code ^= code >> 4;
+    crc = ((crc << 8) ^ (code << 12) ^ (code << 5) ^ code) & 0xffff;
+  }
+  return crc;
+}
+
+function decodeBase32(str: string): Uint8Array | null {
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const ch of str) {
+    const idx = BASE32_ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((value >> bits) & 0xff);
+    }
+  }
+  if (bits > 0 && (value & ((1 << bits) - 1)) !== 0) return null;
+  return new Uint8Array(out);
+}
+
+function encodeBase32(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += BASE32_ALPHABET[(value >> bits) & 31];
+    }
+  }
+  if (bits > 0) out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
+/**
+ * Decodes a valid Stellar SEP-23 muxed address (`M...`, 69 chars) to its underlying `G...`
+ * Ed25519 base account, returning null if the address is malformed or fails CRC-16.
+ */
+export function muxedToBaseAccount(address: string): string | null {
+  if (!/^M[A-Z2-7]{68}$/.test(address)) return null;
+  const raw = decodeBase32(address);
+  // 1 version byte (0x60 = 12 << 3) + 32 ed25519 pubkey bytes + 8 muxed id bytes + 2 CRC16 bytes = 43 bytes.
+  if (!raw || raw.length !== 43 || raw[0] !== 0x60) return null;
+  const expectedCrc = crc16XModem(raw.subarray(0, 41));
+  const actualCrc = raw[41]! | (raw[42]! << 8);
+  if (actualCrc !== expectedCrc) return null;
+  const base = new Uint8Array(35);
+  base[0] = 0x30; // 6 << 3 -> 'G'
+  base.set(raw.subarray(1, 33), 1);
+  const baseCrc = crc16XModem(base.subarray(0, 33));
+  base[33] = baseCrc & 0xff;
+  base[34] = (baseCrc >> 8) & 0xff;
+  return encodeBase32(base);
+}
+
+export function buildExplorerUrl(
+  template: string,
+  network: Network,
+  kind: "account" | "contract" | "tx",
+  id: string,
+): string | null {
+  const effective = template.trim() || DEFAULT_EXPLORER_URL;
+  if (!/^https?:\/\//i.test(effective)) return null;
+  const net = network === "mainnet" ? "public" : "testnet";
+  return effective
+    .replaceAll("{network}", net)
+    .replaceAll("{kind}", kind)
+    .replaceAll("{id}", encodeURIComponent(id));
+}
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | undefined>();
@@ -284,9 +367,25 @@ export function short(value: string): string {
 /** Render a truncated Stellar address with click-to-copy. Use for all Stellar addresses. */
 export function Addr({ value }: { value: string | null | undefined }) {
   const network = useContext(NetworkContext);
+  const template = useContext(ExplorerContext);
   const [copied, setCopied] = useState(false);
   if (!value) return <span className="text-muted">none</span>;
-  const kind = value.startsWith("C") ? "contract" : "account";
+
+  let kind: "account" | "contract" | null = null;
+  let linkId: string | null = null;
+  if (/^[GC][A-Z2-7]{55}$/.test(value)) {
+    kind = value.startsWith("C") ? "contract" : "account";
+    linkId = value;
+  } else if (/^M[A-Z2-7]{68}$/.test(value)) {
+    const base = muxedToBaseAccount(value);
+    if (base) {
+      kind = "account";
+      linkId = base;
+    }
+  }
+  const href = kind && linkId ? buildExplorerUrl(template, network, kind, linkId) : null;
+  const explorerName = template === DEFAULT_EXPLORER_URL ? "Stellar Expert" : "block explorer";
+
   return (
     <span data-full-value={value} className="group inline-flex items-center gap-1">
       <button
@@ -311,13 +410,13 @@ export function Addr({ value }: { value: string | null | undefined }) {
           <Copy size={12} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" />
         )}
       </button>
-      {/^[GC][A-Z2-7]{55}$/.test(value) && (
+      {href && kind && (
         <a
-          href={`${explorer(network)}/${kind}/${value}`}
+          href={href}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Open ${kind} on Stellar Expert`}
-          title="Open on Stellar Expert"
+          aria-label={`Open ${kind} on ${explorerName}`}
+          title={linkId !== value ? `Open base account ${linkId} on ${explorerName}` : `Open on ${explorerName}`}
           className="rounded text-muted opacity-0 hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
         >
           <ArrowSquareOut size={12} />
@@ -329,11 +428,20 @@ export function Addr({ value }: { value: string | null | undefined }) {
 
 export function Tx({ hash }: { hash: string | null | undefined }) {
   const network = useContext(NetworkContext);
+  const template = useContext(ExplorerContext);
   if (!hash) return null;
+  const href = buildExplorerUrl(template, network, "tx", hash);
+  if (!href) {
+    return (
+      <span className="num" title={hash}>
+        {hash.slice(0, 8)}
+      </span>
+    );
+  }
   return (
     <span data-full-value={hash} className="inline-flex items-center">
       <a
-        href={`${explorer(network)}/tx/${hash}`}
+        href={href}
         target="_blank"
         rel="noreferrer"
         className="num inline-flex items-center gap-1 hover:text-accent"
