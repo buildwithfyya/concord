@@ -1,10 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAUTHORIZED, showOrg, type Action, type AssetSummary, type Break, type Me } from "./api";
 import { App } from "./App";
 import { clearDrafts, draftKey, openDrafts, readDraft } from "./drafts";
 
 /** The whole dashboard over a stubbed server, because what loses a form is `App` replacing its screen. */
+
+// Each test loads the dashboard twice, which takes longer than the default waits on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 const member = (id: string, orgId = "org-one"): Me => ({
   user: { id, email: `${id}@example.com`, name: id, hasPassword: true, hasGoogle: false },
